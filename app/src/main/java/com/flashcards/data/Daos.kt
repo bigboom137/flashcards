@@ -56,6 +56,17 @@ interface CardDao {
     @Query("SELECT * FROM Card WHERE deckId = :deckId AND dueAt <= :now ORDER BY dueAt, id")
     suspend fun getDueCards(deckId: Long, now: Long): List<Card>
 
+    // Same three queries over several decks at once, for a session that mixes decks.
+
+    @Query("SELECT * FROM Card WHERE deckId IN (:deckIds) ORDER BY deckId, createdAt, id")
+    fun observeCardsIn(deckIds: List<Long>): Flow<List<Card>>
+
+    @Query("SELECT * FROM Card WHERE deckId IN (:deckIds) ORDER BY dueAt, id")
+    suspend fun getCardsIn(deckIds: List<Long>): List<Card>
+
+    @Query("SELECT * FROM Card WHERE deckId IN (:deckIds) AND dueAt <= :now ORDER BY dueAt, id")
+    suspend fun getDueCardsIn(deckIds: List<Long>, now: Long): List<Card>
+
     @Query("SELECT COUNT(*) FROM Card WHERE dueAt <= :now")
     suspend fun countDue(now: Long): Int
 

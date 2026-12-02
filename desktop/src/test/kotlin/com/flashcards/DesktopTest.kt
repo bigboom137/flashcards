@@ -46,6 +46,43 @@ class StoreTest {
     }
 
     @Test
+    fun aSessionCanSpanSeveralDecks() {
+        val vm = vm()
+        var latin = 0L
+        var bio = 0L
+        var spare = 0L
+        vm.createDeck("Latin") { latin = it }
+        vm.createDeck("Bio") { bio = it }
+        vm.createDeck("Spare") { spare = it }
+        vm.addCards(latin, listOf(CardParser.Draft("amo", "I love"), CardParser.Draft("video", "I see")))
+        vm.addCards(bio, listOf(CardParser.Draft("osmosis", "water moving")))
+        vm.addCard(spare, "ignored", "not in this session")
+
+        vm.startSession(listOf(latin, bio), onlyDue = true)
+        val session = vm.session!!
+        assertEquals(listOf(latin, bio), session.deckIds)
+        assertEquals(3, session.total)
+
+        // Every card comes from a chosen deck, and all three are reachable.
+        val seen = mutableSetOf<String>()
+        repeat(3) {
+            val card = vm.session!!.current!!
+            assertTrue(card.deckId == latin || card.deckId == bio)
+            seen += card.front
+            vm.answer(Grade.EASY)
+        }
+        assertEquals(setOf("amo", "video", "osmosis"), seen)
+        assertNull(vm.session!!.current)
+
+        // Returning to the same decks resumes rather than restarts; a different set does not.
+        vm.ensureSession(listOf(latin, bio))
+        assertEquals(3, vm.session!!.reviewed)
+        vm.ensureSession(listOf(latin))
+        assertEquals(0, vm.session!!.reviewed)
+        assertEquals(listOf(latin), vm.session!!.deckIds)
+    }
+
+    @Test
     fun undoRemovesTheBatchAndRestoreReplacesEverything() {
         val vm = vm()
         var deckId = 0L

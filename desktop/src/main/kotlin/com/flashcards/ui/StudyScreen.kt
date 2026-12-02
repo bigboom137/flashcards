@@ -139,8 +139,8 @@ private fun gradeFor(dx: Float, dy: Float): Grade = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StudyScreen(deckId: Long, reverse: Boolean, vm: AppViewModel, onBack: () -> Unit) {
-    LaunchedEffect(deckId) { vm.ensureSession(deckId) }
+fun StudyScreen(deckIds: List<Long>, reverse: Boolean, vm: AppViewModel, onBack: () -> Unit) {
+    LaunchedEffect(deckIds) { vm.ensureSession(deckIds) }
     // End the session only when actually leaving, not on a screen recreation.
     val leave = {
         vm.endSession()
@@ -149,7 +149,7 @@ fun StudyScreen(deckId: Long, reverse: Boolean, vm: AppViewModel, onBack: () -> 
     WindowKeys { e -> if (e.key == Key.Escape) { leave(); true } else false }
 
     val session = vm.session
-    val allCards by remember(deckId) { vm.cards(deckId) }.collectAsState(initial = emptyList())
+    val allCards by remember(deckIds) { vm.cardsIn(deckIds) }.collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Card?>(null) }
 
     editing?.let { card ->
@@ -168,7 +168,7 @@ fun StudyScreen(deckId: Long, reverse: Boolean, vm: AppViewModel, onBack: () -> 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Study") },
+                title = { Text(if (deckIds.size > 1) "Study \u00B7 ${deckIds.size} decks" else "Study") },
                 navigationIcon = {
                     IconButton(onClick = leave) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -194,13 +194,13 @@ fun StudyScreen(deckId: Long, reverse: Boolean, vm: AppViewModel, onBack: () -> 
 
                 session.total == 0 -> NothingDue(
                     totalCards = allCards.size,
-                    onStudyAll = { vm.startSession(deckId, onlyDue = false) },
+                    onStudyAll = { vm.startSession(deckIds, onlyDue = false) },
                     onBack = leave,
                 )
 
                 session.current == null -> SessionComplete(
                     session = session,
-                    onStudyAll = { vm.startSession(deckId, onlyDue = false) },
+                    onStudyAll = { vm.startSession(deckIds, onlyDue = false) },
                     onBack = leave,
                 )
 

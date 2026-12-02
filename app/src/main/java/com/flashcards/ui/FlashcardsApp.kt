@@ -16,7 +16,11 @@ fun FlashcardsApp(vm: AppViewModel = viewModel()) {
 
     NavHost(navController = nav, startDestination = "decks") {
         composable("decks") {
-            DeckListScreen(vm = vm, onOpenDeck = { nav.navigate("deck/$it") })
+            DeckListScreen(
+                vm = vm,
+                onOpenDeck = { nav.navigate("deck/$it") },
+                onStudyDecks = { ids, reverse -> nav.navigate("study/${ids.joinToString(",")}/$reverse") },
+            )
         }
         composable("deck/{id}", arguments = idArg) { entry ->
             val id = entry.arguments!!.getLong("id")
@@ -52,12 +56,16 @@ fun FlashcardsApp(vm: AppViewModel = viewModel()) {
                 onBack = { nav.popBackStack() },
             )
         }
+        // "ids" is one deck id, or several separated by commas for a mixed session.
         composable(
-            "study/{id}/{reverse}",
-            arguments = idArg + listOf(navArgument("reverse") { type = NavType.BoolType }),
+            "study/{ids}/{reverse}",
+            arguments = listOf(
+                navArgument("ids") { type = NavType.StringType },
+                navArgument("reverse") { type = NavType.BoolType },
+            ),
         ) { entry ->
             StudyScreen(
-                deckId = entry.arguments!!.getLong("id"),
+                deckIds = entry.arguments!!.getString("ids")!!.split(",").mapNotNull { it.toLongOrNull() },
                 reverse = entry.arguments!!.getBoolean("reverse"),
                 vm = vm,
                 onBack = { nav.popBackStack() },

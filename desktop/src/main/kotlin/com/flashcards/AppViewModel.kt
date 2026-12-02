@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.map
 import java.util.TimeZone
 
 /** In-memory state for one study session. Cards graded Repeat come back after a few other cards. */
-class StudySession(val deckId: Long, cards: List<Card>, val onlyDue: Boolean) {
+class StudySession(val deckIds: List<Long>, cards: List<Card>, val onlyDue: Boolean) {
     /** How many other cards are shown before a repeated card comes back around. */
     private val requeueGap = 3
 
@@ -184,6 +184,11 @@ class AppViewModel(
     }.distinctUntilChanged()
 
     fun deck(id: Long): Flow<Deck?> = data.map { d -> d.decks.firstOrNull { it.id == id } }.distinctUntilChanged()
+
+    fun cardsIn(deckIds: List<Long>): Flow<List<Card>> = data.map { d ->
+        val wanted = deckIds.toSet()
+        d.cards.filter { it.deckId in wanted }.sortedWith(compareBy({ it.deckId }, { it.createdAt }, { it.id }))
+    }.distinctUntilChanged()
 
     fun cards(deckId: Long): Flow<List<Card>> =
         data.map { d -> d.cards.filter { it.deckId == deckId }.sortedWith(compareBy({ it.createdAt }, { it.id })) }
@@ -383,20 +388,26 @@ class AppViewModel(
     var sessionLoading by mutableStateOf(false)
         private set
 
-    fun startSession(deckId: Long, onlyDue: Boolean) {
+    /** Studies several decks as one shuffled pile. */
+    fun startSession(deckIds: List<Long>, onlyDue: Boolean) {
         val now = System.currentTimeMillis()
+        val wanted = deckIds.toSet()
         val cards = data.value.cards
-            .filter { it.deckId == deckId && (!onlyDue || it.dueAt <= now) }
+            .filter { it.deckId in wanted && (!onlyDue || it.dueAt <= now) }
             .sortedWith(compareBy({ it.dueAt }, { it.id }))
-        session = StudySession(deckId, cards.shuffled(), onlyDue)
+        session = StudySession(deckIds, cards.shuffled(), onlyDue)
     }
 
-    /** Starts a session for [deckId] unless one is already running for it. */
-    fun ensureSession(deckId: Long) {
+    fun startSession(deckId: Long, onlyDue: Boolean) = startSession(listOf(deckId), onlyDue)
+
+    /** Starts a session for [deckIds] unless one is already running for exactly those decks. */
+    fun ensureSession(deckIds: List<Long>) {
         val s = session
-        if (s != null && s.deckId == deckId) return
-        startSession(deckId, onlyDue = true)
+        if (s != null && s.deckIds == deckIds) return
+        startSession(deckIds, onlyDue = true)
     }
+
+    fun ensureSession(deckId: Long) = ensureSession(listOf(deckId))
 
     fun endSession() {
         session = null

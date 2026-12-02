@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
@@ -78,6 +79,7 @@ fun DeckListScreen(
     sidebar: Boolean = false,
     selectedDeckId: Long? = null,
     onOpenDeck: (Long) -> Unit,
+    onStudyDecks: (deckIds: List<Long>, reverse: Boolean) -> Unit = { _, _ -> },
 ) {
     val decksFlow = remember { vm.deckSummaries() }
     val decks by decksFlow.collectAsState(initial = emptyList())
@@ -87,6 +89,7 @@ fun DeckListScreen(
     var showMenu by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf<String?>(null) }
     var showSharing by remember { mutableStateOf(false) }
+    var showStudyDecks by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -115,8 +118,20 @@ fun DeckListScreen(
             TopAppBar(
                 title = { Text("Flashcards") },
                 actions = {
+                    if (decks.size > 1) {
+                        IconButton(onClick = { showStudyDecks = true }) {
+                            Icon(Icons.Default.PlaylistPlay, contentDescription = "Study several decks")
+                        }
+                    }
                     IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Study several decks…") },
+                            onClick = {
+                                showMenu = false
+                                showStudyDecks = true
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(if (vm.sharing) "Sharing over Wi-Fi…" else "Share over Wi-Fi…") },
                             onClick = {
@@ -238,6 +253,20 @@ fun DeckListScreen(
 
     if (showSharing) {
         SharingDialog(vm = vm, onDismiss = { showSharing = false })
+    }
+
+    if (showStudyDecks) {
+        StudyDecksDialog(
+            decks = decks,
+            initialReverse = vm.studyReverse,
+            onDismiss = { showStudyDecks = false },
+            onStart = { ids, reverse, onlyDue ->
+                showStudyDecks = false
+                vm.studyReverse = reverse
+                vm.startSession(ids, onlyDue = onlyDue)
+                onStudyDecks(ids, reverse)
+            },
+        )
     }
 
     if (showNew) {

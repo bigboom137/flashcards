@@ -507,7 +507,7 @@ fun DeckDetailScreen(
 
 /** Front -> Back / Back -> Front toggle shared by the study and quiz setup dialogs. */
 @Composable
-private fun DirectionPicker(reverse: Boolean, onChange: (Boolean) -> Unit) {
+internal fun DirectionPicker(reverse: Boolean, onChange: (Boolean) -> Unit) {
     Text("Starting side", style = MaterialTheme.typography.labelLarge)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         SegmentedButton(

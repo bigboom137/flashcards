@@ -34,7 +34,7 @@ private sealed interface Screen {
     data object Decks : Screen
     data class Deck(val id: Long) : Screen
     data class Scan(val deckId: Long) : Screen
-    data class Study(val deckId: Long, val reverse: Boolean) : Screen
+    data class Study(val deckIds: List<Long>, val reverse: Boolean) : Screen
     data class Quiz(val deckId: Long, val mode: QuizMode, val reverse: Boolean) : Screen
 }
 
@@ -85,6 +85,7 @@ fun FlashcardsApp(vm: AppViewModel) {
                             sidebar = true,
                             selectedDeckId = (screen as? Screen.Deck)?.id,
                             onOpenDeck = here.openDeck,
+                            onStudyDecks = { ids, reverse -> here.push(Screen.Study(ids, reverse)) },
                         )
                     }
                     VerticalDivider()
@@ -104,7 +105,11 @@ fun FlashcardsApp(vm: AppViewModel) {
 private fun ScreenContent(screen: Screen, vm: AppViewModel, saveable: SaveableStateHolder, nav: Nav) {
     saveable.SaveableStateProvider(screen.toString()) {
         when (screen) {
-            Screen.Decks -> DeckListScreen(vm = vm, onOpenDeck = nav.openDeck)
+            Screen.Decks -> DeckListScreen(
+                vm = vm,
+                onOpenDeck = nav.openDeck,
+                onStudyDecks = { ids, reverse -> nav.push(Screen.Study(ids, reverse)) },
+            )
             is Screen.Deck -> DeckDetailScreen(
                 deckId = screen.id,
                 vm = vm,
@@ -112,11 +117,11 @@ private fun ScreenContent(screen: Screen, vm: AppViewModel, saveable: SaveableSt
                 onBack = if (nav.twoPane) null else nav.pop,
                 onDeleted = nav.closeDeck,
                 onScan = { nav.push(Screen.Scan(screen.id)) },
-                onStudy = { reverse -> nav.push(Screen.Study(screen.id, reverse)) },
+                onStudy = { reverse -> nav.push(Screen.Study(listOf(screen.id), reverse)) },
                 onQuiz = { mode, reverse -> nav.push(Screen.Quiz(screen.id, mode, reverse)) },
             )
             is Screen.Scan -> ScanScreen(deckId = screen.deckId, vm = vm, onBack = nav.pop)
-            is Screen.Study -> StudyScreen(deckId = screen.deckId, reverse = screen.reverse, vm = vm, onBack = nav.pop)
+            is Screen.Study -> StudyScreen(deckIds = screen.deckIds, reverse = screen.reverse, vm = vm, onBack = nav.pop)
             is Screen.Quiz -> QuizScreen(
                 deckId = screen.deckId,
                 mode = screen.mode,

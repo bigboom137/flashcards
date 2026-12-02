@@ -23,6 +23,7 @@ val sharedMain = tasks.register<Sync>("syncSharedMain") {
             "com/flashcards/sync/SyncProtocol.kt",
             "com/flashcards/ocr/OcrCleaner.kt",
             "com/flashcards/ui/QuizGames.kt",
+            "com/flashcards/ui/StudyDecksDialog.kt",
         )
     }
     into(layout.buildDirectory.dir("generated/shared/main"))

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
@@ -68,7 +69,11 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeckListScreen(vm: AppViewModel, onOpenDeck: (Long) -> Unit) {
+fun DeckListScreen(
+    vm: AppViewModel,
+    onOpenDeck: (Long) -> Unit,
+    onStudyDecks: (deckIds: List<Long>, reverse: Boolean) -> Unit = { _, _ -> },
+) {
     val decksFlow = remember { vm.deckSummaries() }
     val decks by decksFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val stats by remember { vm.stats() }.collectAsStateWithLifecycle(initialValue = null)
@@ -77,6 +82,7 @@ fun DeckListScreen(vm: AppViewModel, onOpenDeck: (Long) -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf<String?>(null) }
     var showSync by remember { mutableStateOf(false) }
+    var showStudyDecks by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -111,8 +117,20 @@ fun DeckListScreen(vm: AppViewModel, onOpenDeck: (Long) -> Unit) {
             TopAppBar(
                 title = { Text("Flashcards") },
                 actions = {
+                    if (decks.size > 1) {
+                        IconButton(onClick = { showStudyDecks = true }) {
+                            Icon(Icons.Default.PlaylistPlay, contentDescription = "Study several decks")
+                        }
+                    }
                     IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Study several decks…") },
+                            onClick = {
+                                showMenu = false
+                                showStudyDecks = true
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text("Sync with computer…") },
                             onClick = {
@@ -196,6 +214,20 @@ fun DeckListScreen(vm: AppViewModel, onOpenDeck: (Long) -> Unit) {
 
     if (showSync) {
         SyncDialog(vm = vm, onDismiss = { showSync = false; vm.resetSync() })
+    }
+
+    if (showStudyDecks) {
+        StudyDecksDialog(
+            decks = decks,
+            initialReverse = vm.studyReverse,
+            onDismiss = { showStudyDecks = false },
+            onStart = { ids, reverse, onlyDue ->
+                showStudyDecks = false
+                vm.studyReverse = reverse
+                vm.startSession(ids, onlyDue = onlyDue)
+                onStudyDecks(ids, reverse)
+            },
+        )
     }
 
     if (showNew) {

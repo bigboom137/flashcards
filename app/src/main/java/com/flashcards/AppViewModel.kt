@@ -29,8 +29,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.TimeZone
 
-/** In-memory state for one study session. Cards graded Repeat come back after a few other cards. */
-class StudySession(val deckId: Long, cards: List<Card>, val onlyDue: Boolean) {
+/**
+ * In-memory state for one study session, over one deck or several at once.
+ * Cards graded Repeat come back after a few other cards.
+ */
+class StudySession(val deckIds: List<Long>, cards: List<Card>, val onlyDue: Boolean) {
     /** How many other cards are shown before a repeated card comes back around. */
     private val requeueGap = 3
 
@@ -179,6 +182,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deckSummaries(): Flow<List<DeckSummary>> = deckDao.observeSummaries(System.currentTimeMillis())
     fun deck(id: Long): Flow<Deck?> = deckDao.observeDeck(id)
     fun cards(deckId: Long): Flow<List<Card>> = cardDao.observeCards(deckId)
+
+    fun cardsIn(deckIds: List<Long>): Flow<List<Card>> = cardDao.observeCardsIn(deckIds)
     fun folders(): Flow<List<String>> = deckDao.observeFolders()
     fun allDecks(): Flow<List<Deck>> = deckDao.observeSummaries(0).map { list -> list.map { it.deck } }
 
@@ -393,26 +398,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var sessionLoading by mutableStateOf(false)
         private set
 
-    fun startSession(deckId: Long, onlyDue: Boolean) {
+    /** Studies several decks as one shuffled pile. */
+    fun startSession(deckIds: List<Long>, onlyDue: Boolean) {
         sessionLoading = true
         viewModelScope.launch {
-            val cards = if (onlyDue) cardDao.getDueCards(deckId, System.currentTimeMillis())
-            else cardDao.getCards(deckId)
-            session = StudySession(deckId, cards.shuffled(), onlyDue)
+            val cards = if (onlyDue) cardDao.getDueCardsIn(deckIds, System.currentTimeMillis())
+            else cardDao.getCardsIn(deckIds)
+            session = StudySession(deckIds, cards.shuffled(), onlyDue)
             sessionLoading = false
         }
     }
 
+    fun startSession(deckId: Long, onlyDue: Boolean) = startSession(listOf(deckId), onlyDue)
+
     /**
-     * Starts a session for [deckId] unless one is already running for it. The screen
-     * can be recreated mid-session (rotation, keyboard, backgrounding); restarting
+     * Starts a session for [deckIds] unless one is already running for exactly those decks.
+     * The screen can be recreated mid-session (rotation, keyboard, backgrounding); restarting
      * then would drop cards that were just graded and no longer count as due.
      */
-    fun ensureSession(deckId: Long) {
+    fun ensureSession(deckIds: List<Long>) {
         val s = session
-        if (sessionLoading || (s != null && s.deckId == deckId)) return
-        startSession(deckId, onlyDue = true)
+        if (sessionLoading || (s != null && s.deckIds == deckIds)) return
+        startSession(deckIds, onlyDue = true)
     }
+
+    fun ensureSession(deckId: Long) = ensureSession(listOf(deckId))
 
     fun endSession() {
         session = null

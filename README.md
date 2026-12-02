@@ -27,6 +27,8 @@ Grab the latest from [**Releases**](https://github.com/bigboom137/flashcards/rel
 - **Study** — tap the card to flip it. Swipe **right** (or tap *Easy*) to move the card up a
   box; swipe **left** (or tap *Hard*) to send it back to box 0 and see it again later in
   the same session.
+- **Study several decks at once** — *Study several decks…* on the deck list ticks everything
+  with cards due, and shuffles them into one session. Handy for revising a whole subject.
 - **Spaced repetition** — Leitner boxes with intervals of 10 min → 6 h → 1 d → 2 d → 3 d → 4 d (capped at 4 days).
   Only due cards are shown by default; you can also study the whole deck at any time,
   or reset a deck's progress.

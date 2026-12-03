@@ -2,35 +2,17 @@ package com.flashcards.ocr
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.awt.Image
-import java.awt.RenderingHints
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
 import java.awt.image.BufferedImage
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
-import kotlin.math.max
-
-class OcrResult(
-    /** Recognized text, one line per recognized line. */
-    val text: String,
-    /** The image that was fed to the recognizer, for the on-screen preview. */
-    val processed: BufferedImage,
-)
 
 /**
- * Offline text recognition using the OCR engine built into Windows 10/11
+ * Windows backend: offline text recognition using the OCR engine built into Windows 10/11
  * (Windows.Media.Ocr), reached through Windows PowerShell 5.1, which can call WinRT APIs.
  * Uses the first Windows display language that has OCR support installed.
  */
-object WindowsOcr {
-    /** Windows OCR rejects images larger than this on either side. */
-    private const val MAX_EDGE = 4000
-
-    /** Small screenshots read much better when enlarged first. */
-    private const val MIN_EDGE = 1200
-
+internal object WindowsOcr {
     private val script: File by lazy {
         File.createTempFile("flashcards-ocr", ".ps1").apply {
             deleteOnExit()
@@ -39,13 +21,10 @@ object WindowsOcr {
         }
     }
 
-    suspend fun recognize(file: File): OcrResult = withContext(Dispatchers.IO) {
-        val image = ImageIO.read(file) ?: error("Not an image file this app can read")
-        recognize(image)
-    }
+    /** Windows OCR rejects images larger than this on either side. */
+    const val MAX_EDGE = 4000
 
-    suspend fun recognize(image: BufferedImage): OcrResult = withContext(Dispatchers.IO) {
-        val prepared = resize(image)
+    suspend fun recognize(prepared: BufferedImage): OcrResult = withContext(Dispatchers.IO) {
         val png = File.createTempFile("flashcards-scan", ".png")
         val errLog = File.createTempFile("flashcards-ocr", ".log")
         try {
@@ -66,48 +45,6 @@ object WindowsOcr {
         } finally {
             png.delete()
             errLog.delete()
-        }
-    }
-
-    /** The image on the clipboard (e.g. a Win+Shift+S screenshot), or null. */
-    fun clipboardImage(): BufferedImage? = runCatching {
-        val clip = Toolkit.getDefaultToolkit().systemClipboard
-        if (!clip.isDataFlavorAvailable(DataFlavor.imageFlavor)) return null
-        toBuffered(clip.getData(DataFlavor.imageFlavor) as Image)
-    }.getOrNull()
-
-    private fun toBuffered(img: Image): BufferedImage {
-        if (img is BufferedImage && img.type == BufferedImage.TYPE_INT_RGB) return img
-        val w = img.getWidth(null)
-        val h = img.getHeight(null)
-        return BufferedImage(w, h, BufferedImage.TYPE_INT_RGB).apply {
-            createGraphics().run {
-                color = java.awt.Color.WHITE
-                fillRect(0, 0, w, h)
-                drawImage(img, 0, 0, null)
-                dispose()
-            }
-        }
-    }
-
-    private fun resize(src: BufferedImage): BufferedImage {
-        val edge = max(src.width, src.height)
-        val scale = when {
-            edge > MAX_EDGE -> MAX_EDGE.toDouble() / edge
-            edge < MIN_EDGE -> minOf(MIN_EDGE.toDouble() / edge, 3.0)
-            else -> 1.0
-        }
-        if (scale == 1.0) return toBuffered(src)
-        val w = (src.width * scale).toInt().coerceAtLeast(1)
-        val h = (src.height * scale).toInt().coerceAtLeast(1)
-        return BufferedImage(w, h, BufferedImage.TYPE_INT_RGB).apply {
-            createGraphics().run {
-                setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-                color = java.awt.Color.WHITE
-                fillRect(0, 0, w, h)
-                drawImage(src, 0, 0, w, h, null)
-                dispose()
-            }
         }
     }
 

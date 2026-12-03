@@ -14,7 +14,7 @@ import java.io.File
 /** The main window, as parent for native file dialogs. */
 val LocalWindow = staticCompositionLocalOf<Frame?> { null }
 
-/** Native Windows "Open" dialog. [pattern] like "*.json;*.txt" filters the list. */
+/** Native "Open" dialog. [pattern] like "*.json;*.txt" filters the list. */
 fun openFile(parent: Frame?, title: String, pattern: String? = null): File? {
     val dialog = FileDialog(parent, title, FileDialog.LOAD)
     if (pattern != null) dialog.file = pattern
@@ -22,7 +22,7 @@ fun openFile(parent: Frame?, title: String, pattern: String? = null): File? {
     return dialog.files.firstOrNull()
 }
 
-/** Native Windows "Save as" dialog. */
+/** Native "Save as" dialog. */
 fun saveFile(parent: Frame?, title: String, suggestedName: String): File? {
     val dialog = FileDialog(parent, title, FileDialog.SAVE)
     dialog.file = suggestedName.replace(Regex("""[\\/:*?"<>|]"""), "_")

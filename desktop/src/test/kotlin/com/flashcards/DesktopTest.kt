@@ -4,7 +4,7 @@ import com.flashcards.data.CardParser
 import com.flashcards.data.Grade
 import com.flashcards.data.Settings
 import com.flashcards.data.Store
-import com.flashcards.ocr.WindowsOcr
+import com.flashcards.ocr.Ocr
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -102,25 +102,29 @@ class StoreTest {
     }
 }
 
-class WindowsOcrTest {
+class OcrTest {
     @Test
     fun readsRenderedText() = runBlocking {
-        assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+        assumeTrue(com.flashcards.ocr.Platform.isWindows || tesseractInstalled())
         val img = BufferedImage(900, 260, BufferedImage.TYPE_INT_RGB)
         img.createGraphics().run {
             setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             color = Color.WHITE
             fillRect(0, 0, img.width, img.height)
             color = Color.BLACK
-            font = Font("Arial", Font.PLAIN, 40)
+            font = Font(Font.SANS_SERIF, Font.PLAIN, 40)
             drawString("photosynthesis - making food from light", 30, 80)
             drawString("osmosis - water moving through a membrane", 30, 180)
             dispose()
         }
-        val text = WindowsOcr.recognize(img).text
+        val text = Ocr.recognize(img).text
         val cards = CardParser.parse(text, com.flashcards.data.SplitMode.AUTO)
         assertEquals(text, 2, cards.size)
         assertEquals("photosynthesis", cards[0].front.lowercase())
         assertEquals("osmosis", cards[1].front.lowercase())
     }
+
+    private fun tesseractInstalled() = runCatching {
+        ProcessBuilder("tesseract", "--version").redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() == 0
+    }.getOrDefault(false)
 }

@@ -8,11 +8,17 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Properties
 
-/** Where the desktop app keeps its data: %APPDATA%\Flashcards on Windows (FLASHCARDS_DATA_DIR overrides). */
+/**
+ * Where the desktop app keeps its data: %APPDATA%\Flashcards on Windows, $XDG_DATA_HOME/Flashcards
+ * (default ~/.local/share/Flashcards) on Linux. FLASHCARDS_DATA_DIR overrides.
+ */
 object DataDir {
     val root: File by lazy {
         System.getenv("FLASHCARDS_DATA_DIR")?.let { return@lazy File(it).apply { mkdirs() } }
-        val base = System.getenv("APPDATA")?.let(::File) ?: File(System.getProperty("user.home"), ".config")
+        val home = System.getProperty("user.home")
+        val base = System.getenv("APPDATA")?.let(::File)
+            ?: System.getenv("XDG_DATA_HOME")?.takeIf { it.startsWith("/") }?.let(::File)
+            ?: File(home, ".local/share")
         File(base, "Flashcards").apply { mkdirs() }
     }
 }

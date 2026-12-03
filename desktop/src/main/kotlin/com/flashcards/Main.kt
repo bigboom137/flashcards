@@ -16,13 +16,25 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import com.flashcards.ocr.Platform
 import com.flashcards.ui.FlashcardsApp
+import com.flashcards.ui.LinuxDisplay
 import com.flashcards.ui.LocalWindow
 import com.flashcards.ui.WindowKeyDispatcher
 import com.flashcards.ui.theme.FlashcardsTheme
 import kotlinx.coroutines.delay
 
-fun main() = application {
+/** Shows a desktop notification through libnotify's notify-send; false if it is unavailable. */
+private fun notifySend(title: String, body: String): Boolean = runCatching {
+    ProcessBuilder("notify-send", "--app-name=Flashcards", title, body).start().waitFor() == 0
+}.getOrDefault(false)
+
+fun main() {
+    LinuxDisplay.configure()
+    runApp()
+}
+
+private fun runApp() = application {
     val vm = remember { AppViewModel() }
     // Wide enough to open on the two-pane layout (deck list beside the deck) on any
     // normal monitor; the window is still free to be dragged down to one column.
@@ -30,7 +42,7 @@ fun main() = application {
     val trayState = rememberTrayState()
     val icon = rememberVectorPainter(Icons.Default.Style)
 
-    // Desktop stand-in for the phone's review reminders: a Windows notification when
+    // Desktop stand-in for the phone's review reminders: a desktop notification when
     // cards in decks with reminders on become due while the app is open or minimized.
     LaunchedEffect(Unit) {
         var lastDue = vm.notifiableDueCount()
@@ -38,9 +50,11 @@ fun main() = application {
             delay(60_000)
             val due = vm.notifiableDueCount()
             if (due > lastDue && focusedWindow?.isFocused != true) {
-                trayState.sendNotification(
-                    Notification("Time to review", "$due card${if (due == 1) " is" else "s are"} due in Flashcards"),
-                )
+                val body = "$due card${if (due == 1) " is" else "s are"} due in Flashcards"
+                // The AWT tray rarely shows balloons on Linux desktops; notify-send is reliable.
+                if (!Platform.isLinux || !notifySend("Time to review", body)) {
+                    trayState.sendNotification(Notification("Time to review", body))
+                }
             }
             lastDue = due
         }

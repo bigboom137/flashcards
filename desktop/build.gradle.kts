@@ -56,7 +56,7 @@ compose.desktop {
     application {
         mainClass = "com.flashcards.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Flashcards"
             // Windows Installer only upgrades in place when this goes up, so bump it
             // with every build you intend to install over an existing one.
@@ -65,6 +65,13 @@ compose.desktop {
             // jdk.httpserver carries com.sun.net.httpserver, which Wi-Fi sharing needs:
             // without it the bundled runtime has no HTTP server and sharing cannot start.
             modules("java.instrument", "jdk.unsupported", "jdk.httpserver")
+            linux {
+                packageName = "flashcards"
+                menuGroup = "Education"
+                appCategory = "Education"
+                shortcut = true
+                debMaintainer = "flashcards@localhost"
+            }
             windows {
                 menuGroup = "Flashcards"
                 shortcut = true
@@ -72,6 +79,28 @@ compose.desktop {
                 dirChooser = true
                 upgradeUuid = "6f0c7a52-3c1e-4d8a-9a43-0b2f6c1d9e71"
             }
+        }
+    }
+}
+
+// Tiling Wayland compositors need _JAVA_AWT_WM_NONREPARENTING=1 or Java never learns the real
+// window size (content gets clipped or shrunk). Compose cannot customise the menu entry, so
+// rewrite its Exec line inside the finished .deb.
+tasks.matching { it.name == "packageDeb" }.configureEach {
+    doLast {
+        val debDir = layout.buildDirectory.dir("compose/binaries/main/deb").get().asFile
+        debDir.listFiles { f -> f.extension == "deb" }?.forEach { deb ->
+            val work = temporaryDir.resolve("repack").apply { deleteRecursively(); mkdirs() }
+            fun sh(vararg cmd: String) {
+                val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+                val out = p.inputStream.bufferedReader().readText()
+                check(p.waitFor() == 0) { "${cmd.joinToString(" ")} failed:\n$out" }
+            }
+            sh("dpkg-deb", "-R", deb.absolutePath, work.absolutePath)
+            work.walkTopDown().filter { it.isFile && it.extension == "desktop" }.forEach { f ->
+                f.writeText(f.readText().replace(Regex("(?m)^Exec=(?!env )"), "Exec=env _JAVA_AWT_WM_NONREPARENTING=1 "))
+            }
+            sh("dpkg-deb", "--root-owner-group", "-b", work.absolutePath, deb.absolutePath)
         }
     }
 }

@@ -2,7 +2,7 @@
 
 [![Nightly tests](https://github.com/bigboom137/flashcards/actions/workflows/nightly.yml/badge.svg)](https://github.com/bigboom137/flashcards/actions/workflows/nightly.yml)
 
-Offline flashcard app for Android and Windows: scan pages or paper flashcards,
+Offline flashcard app for Android, Windows and Linux: scan pages or paper flashcards,
 then study with swipe gestures (left = hard, right = easy) on a spaced-repetition schedule.
 The two apps sync their decks to each other over Wi-Fi.
 
@@ -14,6 +14,7 @@ Grab the latest from [**Releases**](https://github.com/bigboom137/flashcards/rel
 |---|---|
 | **Android** | `flashcards-android.apk` — Android 8.0+. Debug-signed, so allow installs from unknown sources. |
 | **Windows** | `Flashcards-x.y.z.msi` — installs per-user, no admin needed. |
+| **Linux** | `flashcards_x.y.z-1_amd64.deb` (Debian/Ubuntu) or `.rpm` (Fedora/openSUSE). Install `tesseract-ocr` for scanning. |
 
 ## Features
 
@@ -44,27 +45,41 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 Or open the folder in Android Studio and press Run.
 
-## PC version (Windows)
+## PC version (Windows and Linux)
 
-The `desktop/` module is the same app for Windows, built with Compose Multiplatform.
+The `desktop/` module is the same app for Windows and Linux, built with Compose Multiplatform.
 It compiles the scheduler, card parser, cloze, import/export and quiz games straight from
 `app/src/main/java`, so both versions behave identically, and it runs the same unit tests.
 
-- **Data** lives in `%APPDATA%\Flashcards\flashcards.json`, which uses the backup format.
+- **Data** lives in `%APPDATA%\Flashcards\flashcards.json` on Windows and
+  `~/.local/share/Flashcards/flashcards.json` on Linux (`$XDG_DATA_HOME` is honoured), which uses the backup format.
   Back up on the phone, then *Restore from backup…* on the PC (or the reverse) to move your decks.
-- **Scanning** uses the OCR built into Windows (offline). Snip text with Win+Shift+S and
+- **Scanning** is offline. Windows uses its built-in OCR; Linux uses
+  [Tesseract](https://github.com/tesseract-ocr/tesseract) (`sudo apt install tesseract-ocr`, plus
+  `tesseract-ocr-<lang>` for other languages). Copy a screenshot to the clipboard (Win+Shift+S on
+  Windows; on Linux your screenshot tool's copy option, e.g. `grim -g "$(slurp)" - | wl-copy`) and
   click *Paste screenshot*, or open an image file. You can also just paste or type a list.
+  On Wayland, clipboard images are read through `wl-paste` (`wl-clipboard`); on X11, `xclip` is the fallback.
 - **Keyboard**: in Study, Space flips, 1–4 grade (Repeat / Hard / Okay / Easy), Esc leaves.
   In multiple choice, 1–4 picks an answer. In typing mode, Enter checks.
-- **Reminders**: while the app is open or minimized, a Windows notification appears when
+- **Reminders**: while the app is open or minimized, a desktop notification (`notify-send` on Linux) appears when
   cards become due (decks with reminders muted are skipped).
 
 ```bash
 ./gradlew :desktop:run                 # run from source (needs JDK 17+)
 ./gradlew :desktop:test                # shared + desktop tests
 ./gradlew :desktop:createDistributable # standalone app: desktop/build/compose/binaries/main/app/Flashcards/Flashcards.exe
-./gradlew :desktop:packageMsi          # installer (needs the WiX 3.x toolset on PATH)
+./gradlew :desktop:packageMsi          # Windows installer (needs the WiX 3.x toolset on PATH)
+./gradlew :desktop:packageDeb          # Linux: desktop/build/compose/binaries/main/deb/flashcards_x.y.z-1_amd64.deb
+./gradlew :desktop:packageRpm          # Linux: .rpm (needs rpmbuild)
 ```
+
+On Wayland compositors that tile windows (Hyprland, sway), Java needs `_JAVA_AWT_WM_NONREPARENTING=1` or the
+content is clipped when the window is resized. The `.deb`'s menu entry sets it; if you start the app from a terminal,
+export it first. Dark mode follows the system setting (xdg-desktop-portal, then `gsettings`), and on Hyprland with
+`xwayland:force_zero_scaling` the monitor scale is applied by the app.
+
+On Linux, `.deb` installs with `sudo apt install ./flashcards_*.deb` and adds a menu entry under Education.
 
 Bump `packageVersion` in `desktop/build.gradle.kts` for any build you intend to install
 over an older one: Windows Installer refuses an in-place upgrade when the version is unchanged.
@@ -83,7 +98,7 @@ Nothing leaves the local network, and the code has to match.
 ./gradlew :desktop:test :app:testDebugUnitTest
 ```
 
-The same suite runs nightly on Windows in GitHub Actions.
+The same suite runs nightly on Windows and Linux in GitHub Actions.
 
 ## Project layout
 

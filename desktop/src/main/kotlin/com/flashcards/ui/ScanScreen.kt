@@ -67,7 +67,8 @@ import com.flashcards.data.CardParser
 import com.flashcards.data.SplitMode
 import com.flashcards.ocr.OcrCleaner
 import com.flashcards.ocr.OcrResult
-import com.flashcards.ocr.WindowsOcr
+import com.flashcards.ocr.Ocr
+import com.flashcards.ocr.Platform
 import java.awt.image.BufferedImage
 import kotlinx.coroutines.launch
 
@@ -107,7 +108,7 @@ fun ScanScreen(deckId: Long, vm: AppViewModel, onBack: () -> Unit) {
 
     // What the recognizer actually saw, so bad scans are easy to diagnose.
     var lastImage by remember { mutableStateOf<ImageBitmap?>(null) }
-    // Windows OCR does not report per-line confidence, so nothing is filtered out.
+    // The OCR backends do not report per-line confidence, so nothing is filtered out.
     val dropped = emptyList<String>()
 
     fun runOcr(recognize: suspend () -> OcrResult) {
@@ -135,17 +136,17 @@ fun ScanScreen(deckId: Long, vm: AppViewModel, onBack: () -> Unit) {
     fun pick(t: ScanTarget) {
         val file = openFile(window, "Choose an image", "*.png;*.jpg;*.jpeg;*.bmp;*.gif") ?: return
         target = t
-        runOcr { WindowsOcr.recognize(file) }
+        runOcr { Ocr.recognize(file) }
     }
 
     fun paste(t: ScanTarget) {
-        val image = WindowsOcr.clipboardImage()
+        val image = Ocr.clipboardImage()
         if (image == null) {
-            scope.launch { snackbar.showSnackbar("No image on the clipboard. Snip one with Win+Shift+S, then paste.") }
+            scope.launch { snackbar.showSnackbar("No image on the clipboard. Copy a screenshot to the clipboard (${Platform.snipHint}), then paste.") }
             return
         }
         target = t
-        runOcr { WindowsOcr.recognize(image) }
+        runOcr { Ocr.recognize(image) }
     }
 
     editingDraft?.let { i ->
@@ -437,7 +438,7 @@ private fun PageInputs(
     textLines: Int,
 ) {
     Text(
-        "Type or paste a list below, or scan an image: snip part of the screen with Win+Shift+S and paste it here, or open a photo of a page. Text is recognized offline by Windows.",
+        "Type or paste a list below, or scan an image: copy part of the screen to the clipboard (${Platform.snipHint}) and paste it here, or open a photo of a page. Text is recognized offline by ${Platform.ocrSource}.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

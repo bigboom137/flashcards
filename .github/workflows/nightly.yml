@@ -8,6 +8,28 @@ on:
   workflow_dispatch:
 
 jobs:
+  linux:
+    name: Desktop tests on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Tesseract is the Linux OCR backend; the OCR test is skipped without it.
+      - name: Install Tesseract
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+
+      - name: Desktop tests
+        run: ./gradlew :desktop:test --no-daemon
+
   windows:
     name: Tests on Windows
     runs-on: windows-latest
